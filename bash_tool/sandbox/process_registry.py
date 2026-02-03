@@ -46,6 +46,7 @@ class ProcessRegistry:
         self._registry_file = logs_dir / "registry.json"
         self._processes: dict[str, ProcessRecord] = {}
         self._process_refs: dict[str, subprocess.Popen] = {}  # Store Popen objects separately
+        self._file_handles: dict[str, tuple] = {}  # Store file handles: (stdout, stderr, combined)
         self._load_registry()
 
     def _load_registry(self) -> None:
@@ -88,39 +89,39 @@ class ProcessRegistry:
         stderr_path = self.logs_dir / f"{process_id}.stderr"
         combined_path = self.logs_dir / f"{process_id}.log"
 
-        # Open log files using context manager pattern
-        with (
-            open(stdout_path, "w") as stdout_fp,
-            open(stderr_path, "w") as stderr_fp,
-            open(combined_path, "w") as combined_fp,
-        ):
-            # Start process
-            process_env = {**os.environ, **env} if env else None
-            process = subprocess.Popen(
-                command,
-                shell=True,
-                stdout=stdout_fp,
-                stderr=stderr_fp,
-                cwd=cwd,
-                env=process_env,
-            )
+        # Open log files - must keep them open while process is running
+        stdout_fp = open(stdout_path, "w")
+        stderr_fp = open(stderr_path, "w")
+        combined_fp = open(combined_path, "w")
 
-            # Create record
-            record = ProcessRecord(
-                process_id=process_id,
-                command=command,
-                cwd=cwd,
-                pid=process.pid,
-                started_at=datetime.now().isoformat(),
-                state="running",
-                stdout_path=str(stdout_path),
-                stderr_path=str(stderr_path),
-                combined_path=str(combined_path),
-            )
+        # Start process
+        process_env = {**os.environ, **env} if env else None
+        process = subprocess.Popen(
+            command,
+            shell=True,
+            stdout=stdout_fp,
+            stderr=stderr_fp,
+            cwd=cwd,
+            env=process_env,
+        )
 
-            self._processes[process_id] = record
-            self._process_refs[process_id] = process  # Store Popen reference separately
-            self._save_registry()
+        # Create record
+        record = ProcessRecord(
+            process_id=process_id,
+            command=command,
+            cwd=cwd,
+            pid=process.pid,
+            started_at=datetime.now().isoformat(),
+            state="running",
+            stdout_path=str(stdout_path),
+            stderr_path=str(stderr_path),
+            combined_path=str(combined_path),
+        )
+
+        self._processes[process_id] = record
+        self._process_refs[process_id] = process  # Store Popen reference separately
+        self._file_handles[process_id] = (stdout_fp, stderr_fp, combined_fp)  # Keep file handles open
+        self._save_registry()
 
         return process_id
 
@@ -186,9 +187,10 @@ class ProcessRegistry:
                 # Check if process has finished
                 ret = process.poll()
                 if ret is not None:
-                    # Process finished, get exit code
+                    # Process finished, get exit code and close file handles
                     record.state = "exited"
                     record.exit_code = ret
+                    self._close_file_handles(record.process_id)
                     self._save_registry()
                     return
             # Fallback to os.kill check
@@ -202,7 +204,18 @@ class ProcessRegistry:
                     record.exit_code = ret if ret is not None else -1
                 else:
                     record.exit_code = -1
+                self._close_file_handles(record.process_id)
                 self._save_registry()
+
+    def _close_file_handles(self, process_id: str) -> None:
+        """Close file handles for a process."""
+        handles = self._file_handles.pop(process_id, None)
+        if handles:
+            for fp in handles:
+                try:
+                    fp.close()
+                except Exception:
+                    pass  # Ignore close errors
 
     def stop_process(self, process_id: str, signal_name: str = "TERM") -> None:
         """Stop a running process.
@@ -226,6 +239,7 @@ class ProcessRegistry:
                 os.kill(record.pid, sig)
                 record.state = "exited"
                 record.exit_code = -1
+                self._close_file_handles(process_id)
                 self._save_registry()
             except OSError:
                 pass  # Process already gone
