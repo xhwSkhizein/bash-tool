@@ -4,9 +4,9 @@ import asyncio
 import tempfile
 from pathlib import Path
 
-from python_bash_tool import create_bash_toolkit
-from python_bash_tool.skills import discover_skills, parse_skill
-from python_bash_tool.types import CreateBashToolkitOptions
+from bash_tool import create_bash_toolkit
+from bash_tool.skills import discover_skills, parse_skill
+from bash_tool.types import CreateBashToolkitOptions
 
 
 def create_example_skill(skills_dir: Path) -> None:

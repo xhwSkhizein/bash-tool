@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from python_bash_tool.types import ProcessSandbox
+from bash_tool.types import ProcessSandbox
 
 
 @dataclass

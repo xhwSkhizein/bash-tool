@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from python_bash_tool.loader import iter_files, list_paths
-from python_bash_tool.types import UploadDirectorySpec
+from bash_tool.loader import iter_files, list_paths
+from bash_tool.types import UploadDirectorySpec
 
 
 class TestListPaths:

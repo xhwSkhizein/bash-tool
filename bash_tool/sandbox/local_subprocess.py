@@ -8,7 +8,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from python_bash_tool.types import CommandResult, Sandbox, WriteFileSpec
+from bash_tool.types import CommandResult, Sandbox, WriteFileSpec
 
 
 class LocalSubprocessSandbox(Sandbox):

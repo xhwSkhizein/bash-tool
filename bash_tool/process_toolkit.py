@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from python_bash_tool.process_tools import (
+from bash_tool.process_tools import (
     ProcessListTool,
     ProcessLogsTool,
     ProcessStartTool,
@@ -10,9 +10,9 @@ from python_bash_tool.process_tools import (
     ProcessStopTool,
     ProcessToolConfig,
 )
-from python_bash_tool.sandbox.local_process import LocalProcessSandbox
-from python_bash_tool.toolkit import create_bash_toolkit
-from python_bash_tool.types import (
+from bash_tool.sandbox.local_process import LocalProcessSandbox
+from bash_tool.toolkit import create_bash_toolkit
+from bash_tool.types import (
     BashToolkit,
     CreateBashToolkitOptions,
     ProcessSandbox,

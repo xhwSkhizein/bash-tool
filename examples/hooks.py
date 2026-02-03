@@ -2,8 +2,8 @@
 
 import asyncio
 
-from python_bash_tool import create_bash_toolkit
-from python_bash_tool.types import (
+from bash_tool import create_bash_toolkit
+from bash_tool.types import (
     AfterBashCallInput,
     AfterBashCallOutput,
     BeforeBashCallInput,

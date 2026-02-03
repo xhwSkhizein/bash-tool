@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from python_bash_tool.skills import (
+from bash_tool.skills import (
     discover_skills,
     parse_frontmatter,
     parse_skill,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from python_bash_tool.types import Sandbox
+from bash_tool.types import Sandbox
 
 # Default whitelist of useful tools
 BASH_TOOLS_WHITELIST = {

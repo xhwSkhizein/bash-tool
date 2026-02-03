@@ -2,8 +2,8 @@
 
 import pytest
 
-from python_bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from python_bash_tool.types import WriteFileSpec
+from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
+from bash_tool.types import WriteFileSpec
 
 
 class TestLocalSubprocessSandbox:

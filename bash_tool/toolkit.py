@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from python_bash_tool.loader import iter_files, list_paths
-from python_bash_tool.prompt import create_tool_prompt
-from python_bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from python_bash_tool.tools import BashTool, BashToolConfig, ReadFileTool, WriteFileTool
-from python_bash_tool.types import (
+from bash_tool.loader import iter_files, list_paths
+from bash_tool.prompt import create_tool_prompt
+from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
+from bash_tool.tools import BashTool, BashToolConfig, ReadFileTool, WriteFileTool
+from bash_tool.types import (
     BashToolkit,
     CreateBashToolkitOptions,
     Sandbox,

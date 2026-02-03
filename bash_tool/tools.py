@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 if TYPE_CHECKING:
-    from python_bash_tool.types import (
+    from bash_tool.types import (
         AfterBashCallInput,
         AfterBashCallOutput,
         BeforeBashCallInput,
@@ -111,7 +111,7 @@ class BashTool:
         """
         # Apply before hook
         if self.config.on_before_bash_call:
-            from python_bash_tool.types import BeforeBashCallInput, BeforeBashCallOutput
+            from bash_tool.types import BeforeBashCallInput, BeforeBashCallOutput
 
             input_data = BeforeBashCallInput(command=command)
             output = self.config.on_before_bash_call(input_data)
@@ -124,7 +124,7 @@ class BashTool:
 
         # Apply after hook
         if self.config.on_after_bash_call:
-            from python_bash_tool.types import AfterBashCallInput, AfterBashCallOutput
+            from bash_tool.types import AfterBashCallInput, AfterBashCallOutput
 
             input_data = AfterBashCallInput(command=command, result=result)
             output = self.config.on_after_bash_call(input_data)
@@ -241,7 +241,7 @@ class WriteFileTool:
         Returns:
             Status message.
         """
-        from python_bash_tool.types import WriteFileSpec
+        from bash_tool.types import WriteFileSpec
 
         # Pass relative path - sandbox will resolve against its workspace
         await self.sandbox.write_files([WriteFileSpec(path=path, content=content)])

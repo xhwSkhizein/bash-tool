@@ -39,7 +39,7 @@ Homepage = "https://github.com/user/python-bash-tool"
 Repository = "https://github.com/user/python-bash-tool"
 
 [tool.hatch.build.targets.wheel]
-packages = ["python_bash_tool"]
+packages = ["bash_tool"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

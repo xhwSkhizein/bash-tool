@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import AsyncIterator
 
-from python_bash_tool.types import UploadDirectorySpec
+from bash_tool.types import UploadDirectorySpec
 
 
 @dataclass

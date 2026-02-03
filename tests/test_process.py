@@ -3,14 +3,14 @@
 import asyncio
 import pytest
 
-from python_bash_tool.process_tools import (
+from bash_tool.process_tools import (
     ProcessListTool,
     ProcessStartTool,
     ProcessStatusTool,
     ProcessStopTool,
     ProcessToolConfig,
 )
-from python_bash_tool.sandbox.local_process import LocalProcessSandbox
+from bash_tool.sandbox.local_process import LocalProcessSandbox
 
 
 class TestLocalProcessSandbox:

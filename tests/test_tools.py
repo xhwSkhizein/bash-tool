@@ -2,9 +2,9 @@
 
 import pytest
 
-from python_bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from python_bash_tool.tools import BashTool, BashToolConfig, truncate_output
-from python_bash_tool.types import (
+from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
+from bash_tool.tools import BashTool, BashToolConfig, truncate_output
+from bash_tool.types import (
     AfterBashCallInput,
     AfterBashCallOutput,
     BeforeBashCallInput,
@@ -89,7 +89,7 @@ class TestBashTool:
         sandbox = LocalSubprocessSandbox()
 
         def after_hook(input_data: AfterBashCallInput) -> AfterBashCallOutput:
-            from python_bash_tool.types import CommandResult
+            from bash_tool.types import CommandResult
 
             modified = CommandResult(
                 stdout=input_data.result.stdout.upper(),

@@ -6,9 +6,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from python_bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from python_bash_tool.sandbox.process_registry import ProcessRegistry
-from python_bash_tool.types import (
+from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
+from bash_tool.sandbox.process_registry import ProcessRegistry
+from bash_tool.types import (
     CommandResult,
     ProcessInfo,
     ProcessLogInfo,

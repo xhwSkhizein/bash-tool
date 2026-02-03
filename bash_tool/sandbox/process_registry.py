@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from python_bash_tool.types import ProcessInfo, ProcessLogInfo, ProcessStatus
+    from bash_tool.types import ProcessInfo, ProcessLogInfo, ProcessStatus
 
 
 @dataclass
@@ -133,7 +133,7 @@ class ProcessRegistry:
         Raises:
             KeyError: If process not found.
         """
-        from python_bash_tool.types import ProcessInfo
+        from bash_tool.types import ProcessInfo
 
         if process_id not in self._processes:
             raise KeyError(f"Process not found: {process_id}")
@@ -161,7 +161,7 @@ class ProcessRegistry:
         Raises:
             KeyError: If process not found.
         """
-        from python_bash_tool.types import ProcessStatus
+        from bash_tool.types import ProcessStatus
 
         if process_id not in self._processes:
             raise KeyError(f"Process not found: {process_id}")
@@ -226,7 +226,7 @@ class ProcessRegistry:
         Returns:
             List of ProcessInfo objects.
         """
-        from python_bash_tool.types import ProcessInfo
+        from bash_tool.types import ProcessInfo
 
         results = []
         for record in self._processes.values():
@@ -257,7 +257,7 @@ class ProcessRegistry:
         Raises:
             KeyError: If process not found.
         """
-        from python_bash_tool.types import ProcessLogInfo
+        from bash_tool.types import ProcessLogInfo
 
         if process_id not in self._processes:
             raise KeyError(f"Process not found: {process_id}")

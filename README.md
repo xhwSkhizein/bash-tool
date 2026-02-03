@@ -25,7 +25,7 @@ pip install -e ".[dev]"
 
 ```python
 import asyncio
-from python_bash_tool import create_bash_toolkit
+from bash_tool import create_bash_toolkit
 
 async def main():
     # Create toolkit with inline files
@@ -52,8 +52,8 @@ asyncio.run(main())
 ### Upload Directory
 
 ```python
-from python_bash_tool import create_bash_toolkit
-from python_bash_tool.types import CreateBashToolkitOptions, UploadDirectorySpec
+from bash_tool import create_bash_toolkit
+from bash_tool.types import CreateBashToolkitOptions, UploadDirectorySpec
 
 toolkit = await create_bash_toolkit(
     CreateBashToolkitOptions(
@@ -68,7 +68,7 @@ toolkit = await create_bash_toolkit(
 ### With Hooks
 
 ```python
-from python_bash_tool.types import (
+from bash_tool.types import (
     BeforeBashCallInput,
     BeforeBashCallOutput,
     AfterBashCallInput,
@@ -97,7 +97,7 @@ toolkit = await create_bash_toolkit(
 ### Process Management (Long-running Tasks)
 
 ```python
-from python_bash_tool.process_toolkit import create_process_toolkit
+from bash_tool.process_toolkit import create_process_toolkit
 
 toolkit = await create_process_toolkit()
 
@@ -123,7 +123,7 @@ await toolkit.tools["process_stop"].execute(process_id)
 ## Project Structure
 
 ```
-python_bash_tool/
+bash_tool/
 ├── __init__.py           # Main exports
 ├── types.py              # Type definitions and protocols
 ├── toolkit.py            # create_bash_toolkit factory
@@ -173,7 +173,7 @@ class ProcessSandbox(Sandbox, Protocol):
 pytest
 
 # Run with coverage
-pytest --cov=python_bash_tool
+pytest --cov=bash_tool
 
 # Run specific test file
 pytest tests/test_sandbox.py

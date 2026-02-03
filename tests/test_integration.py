@@ -2,8 +2,8 @@
 
 import pytest
 
-from python_bash_tool.toolkit import create_bash_toolkit, create_bash_toolkit_sync
-from python_bash_tool.types import (
+from bash_tool.toolkit import create_bash_toolkit, create_bash_toolkit_sync
+from bash_tool.types import (
     CreateBashToolkitOptions,
     UploadDirectorySpec,
 )
@@ -75,7 +75,7 @@ class TestCreateBashToolkit:
 
     @pytest.mark.asyncio
     async def test_custom_tool_prompt(self) -> None:
-        from python_bash_tool.types import PromptOptions
+        from bash_tool.types import PromptOptions
 
         toolkit = await create_bash_toolkit(
             CreateBashToolkitOptions(

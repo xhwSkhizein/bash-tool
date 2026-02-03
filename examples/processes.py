@@ -2,8 +2,8 @@
 
 import asyncio
 
-from python_bash_tool.process_toolkit import create_process_toolkit
-from python_bash_tool.types import CreateBashToolkitOptions
+from bash_tool.process_toolkit import create_process_toolkit
+from bash_tool.types import CreateBashToolkitOptions
 
 
 async def main():
