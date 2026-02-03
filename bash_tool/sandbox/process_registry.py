@@ -45,6 +45,7 @@ class ProcessRegistry:
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         self._registry_file = logs_dir / "registry.json"
         self._processes: dict[str, ProcessRecord] = {}
+        self._process_refs: dict[str, subprocess.Popen] = {}  # Store Popen objects separately
         self._load_registry()
 
     def _load_registry(self) -> None:
@@ -87,37 +88,39 @@ class ProcessRegistry:
         stderr_path = self.logs_dir / f"{process_id}.stderr"
         combined_path = self.logs_dir / f"{process_id}.log"
 
-        # Open log files
-        stdout_fp = open(stdout_path, "w")
-        stderr_fp = open(stderr_path, "w")
-        combined_fp = open(combined_path, "w")
+        # Open log files using context manager pattern
+        with (
+            open(stdout_path, "w") as stdout_fp,
+            open(stderr_path, "w") as stderr_fp,
+            open(combined_path, "w") as combined_fp,
+        ):
+            # Start process
+            process_env = {**os.environ, **env} if env else None
+            process = subprocess.Popen(
+                command,
+                shell=True,
+                stdout=stdout_fp,
+                stderr=stderr_fp,
+                cwd=cwd,
+                env=process_env,
+            )
 
-        # Start process
-        process_env = {**os.environ, **env} if env else None
-        process = subprocess.Popen(
-            command,
-            shell=True,
-            stdout=stdout_fp,
-            stderr=stderr_fp,
-            cwd=cwd,
-            env=process_env,
-        )
+            # Create record
+            record = ProcessRecord(
+                process_id=process_id,
+                command=command,
+                cwd=cwd,
+                pid=process.pid,
+                started_at=datetime.now().isoformat(),
+                state="running",
+                stdout_path=str(stdout_path),
+                stderr_path=str(stderr_path),
+                combined_path=str(combined_path),
+            )
 
-        # Create record
-        record = ProcessRecord(
-            process_id=process_id,
-            command=command,
-            cwd=cwd,
-            pid=process.pid,
-            started_at=datetime.now().isoformat(),
-            state="running",
-            stdout_path=str(stdout_path),
-            stderr_path=str(stderr_path),
-            combined_path=str(combined_path),
-        )
-
-        self._processes[process_id] = record
-        self._save_registry()
+            self._processes[process_id] = record
+            self._process_refs[process_id] = process  # Store Popen reference separately
+            self._save_registry()
 
         return process_id
 
@@ -178,14 +181,27 @@ class ProcessRegistry:
     def _update_process_status(self, record: ProcessRecord) -> None:
         """Update process status by checking if still running."""
         if record.state == "running":
+            process = self._process_refs.get(record.process_id)
+            if process is not None:
+                # Check if process has finished
+                ret = process.poll()
+                if ret is not None:
+                    # Process finished, get exit code
+                    record.state = "exited"
+                    record.exit_code = ret
+                    self._save_registry()
+                    return
+            # Fallback to os.kill check
             try:
-                # Check if process still exists
                 os.kill(record.pid, 0)
             except OSError:
                 # Process no longer exists
                 record.state = "exited"
-                # Try to get exit code
-                record.exit_code = -1  # Unknown exit code
+                if process is not None:
+                    ret = process.poll()
+                    record.exit_code = ret if ret is not None else -1
+                else:
+                    record.exit_code = -1
                 self._save_registry()
 
     def stop_process(self, process_id: str, signal_name: str = "TERM") -> None:

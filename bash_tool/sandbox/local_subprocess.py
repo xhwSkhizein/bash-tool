@@ -38,15 +38,24 @@ class LocalSubprocessSandbox(Sandbox):
         """Get the workspace directory path."""
         return self.workspace
 
-    async def execute_command(self, command: str, cwd: str | None = None) -> CommandResult:
+    async def execute_command(
+        self,
+        command: str,
+        cwd: str | None = None,
+        timeout: float | None = None,
+    ) -> CommandResult:
         """Execute a command in the sandbox workspace.
 
         Args:
             command: The shell command to execute.
             cwd: Working directory relative to workspace root.
+            timeout: Maximum execution time in seconds. None for no timeout.
 
         Returns:
             CommandResult with stdout, stderr, and exit code.
+
+        Raises:
+            TimeoutError: If command execution exceeds timeout.
         """
         working_dir = self.workspace
         if cwd:
@@ -67,13 +76,29 @@ class LocalSubprocessSandbox(Sandbox):
                 stderr=asyncio.subprocess.PIPE,
                 cwd=str(working_dir),
             )
-            stdout_bytes, stderr_bytes = await process.communicate()
+
+            # Wait for process with optional timeout
+            try:
+                stdout_bytes, stderr_bytes = await asyncio.wait_for(
+                    process.communicate(),
+                    timeout=timeout,
+                )
+            except asyncio.TimeoutError:
+                # Kill the process if it times out
+                process.kill()
+                try:
+                    await asyncio.wait_for(process.wait(), timeout=5.0)
+                except asyncio.TimeoutError:
+                    pass  # Process didn't terminate, force kill already sent
+                raise TimeoutError(f"Command timed out after {timeout} seconds: {command}")
 
             return CommandResult(
                 stdout=stdout_bytes.decode("utf-8", errors="replace"),
                 stderr=stderr_bytes.decode("utf-8", errors="replace"),
                 exit_code=process.returncode or 0,
             )
+        except TimeoutError:
+            raise
         except Exception as e:
             return CommandResult(
                 stdout="",

@@ -27,15 +27,19 @@ class WriteFileSpec:
 class Sandbox(Protocol):
     """Abstract protocol for sandbox implementations."""
 
-    async def execute_command(self, command: str, cwd: str | None = None) -> CommandResult:
+    async def execute_command(self, command: str, cwd: str | None = None, timeout: float | None = None) -> CommandResult:
         """Execute a command in the sandbox.
 
         Args:
             command: The command to execute.
             cwd: Working directory for the command (relative to sandbox root).
+            timeout: Maximum execution time in seconds. None for no timeout.
 
         Returns:
             CommandResult with stdout, stderr, and exit code.
+
+        Raises:
+            TimeoutError: If command execution exceeds timeout.
         """
         ...
 
