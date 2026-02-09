@@ -2,8 +2,9 @@
 
 import pytest
 
-from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from bash_tool.tools import BashTool, BashToolConfig, truncate_output
+from bash_tool.sandbox.local import LocalSubprocessSandbox
+from bash_tool.sandbox.process import LocalProcessSandbox
+from bash_tool.tool import BashTool, BashToolConfig, truncate_output
 from bash_tool.types import (
     AfterBashCallInput,
     AfterBashCallOutput,
@@ -39,29 +40,28 @@ class TestBashTool:
     @pytest.mark.asyncio
     async def test_basic_execution(self) -> None:
         sandbox = LocalSubprocessSandbox()
-        config = BashToolConfig(sandbox=sandbox, cwd="/workspace", files=[])
+        config = BashToolConfig(sandbox=sandbox, cwd="")
         tool = BashTool(config)
 
-        result = await tool.execute("echo hello")
+        result = await tool.execute({"action": "run", "command": "echo hello"})
 
-        assert result.exit_code == 0
-        assert result.stdout.strip() == "hello"
+        assert result["exit_code"] == 0
+        assert result["stdout"].strip() == "hello"
 
     @pytest.mark.asyncio
     async def test_truncation_applied(self) -> None:
         sandbox = LocalSubprocessSandbox()
         config = BashToolConfig(
             sandbox=sandbox,
-            cwd="/workspace",
-            files=[],
+            cwd="",
             max_output_length=50,
         )
         tool = BashTool(config)
 
-        result = await tool.execute("python3 -c \"print('x' * 200)\"")
+        result = await tool.execute({"action": "run", "command": "python3 -c \"print('x' * 200)\""})
 
-        assert len(result.stdout) < 100
-        assert "[stdout truncated" in result.stdout
+        assert len(result["stdout"]) < 100
+        assert "[stdout truncated" in result["stdout"]
 
     @pytest.mark.asyncio
     async def test_before_hook_modifies_command(self) -> None:
@@ -73,16 +73,15 @@ class TestBashTool:
 
         config = BashToolConfig(
             sandbox=sandbox,
-            cwd="/workspace",
-            files=[],
+            cwd="",
             on_before_bash_call=before_hook,
         )
         tool = BashTool(config)
 
-        result = await tool.execute("echo hello")
+        result = await tool.execute({"action": "run", "command": "echo hello"})
 
-        assert "world" in result.stdout
-        assert "hello" not in result.stdout
+        assert "world" in result["stdout"]
+        assert "hello" not in result["stdout"]
 
     @pytest.mark.asyncio
     async def test_after_hook_modifies_result(self) -> None:
@@ -100,15 +99,14 @@ class TestBashTool:
 
         config = BashToolConfig(
             sandbox=sandbox,
-            cwd="/workspace",
-            files=[],
+            cwd="",
             on_after_bash_call=after_hook,
         )
         tool = BashTool(config)
 
-        result = await tool.execute("echo hello")
+        result = await tool.execute({"action": "run", "command": "echo hello"})
 
-        assert "HELLO" in result.stdout
+        assert "HELLO" in result["stdout"]
 
     @pytest.mark.asyncio
     async def test_hook_can_return_none(self) -> None:
@@ -122,37 +120,88 @@ class TestBashTool:
 
         config = BashToolConfig(
             sandbox=sandbox,
-            cwd="/workspace",
-            files=[],
+            cwd="",
             on_before_bash_call=before_hook,
             on_after_bash_call=after_hook,
         )
         tool = BashTool(config)
 
-        result = await tool.execute("echo hello")
+        result = await tool.execute({"action": "run", "command": "echo hello"})
 
-        assert result.exit_code == 0
-        assert "hello" in result.stdout
+        assert result["exit_code"] == 0
+        assert "hello" in result["stdout"]
 
-    def test_tool_description_includes_prompt(self) -> None:
+    @pytest.mark.asyncio
+    async def test_detached_starts_background_process(self) -> None:
+        sandbox = LocalProcessSandbox()
+        config = BashToolConfig(sandbox=sandbox, cwd="")
+        tool = BashTool(config)
+
+        result = await tool.execute(
+            {
+                "action": "run",
+                "command": "sleep 1",
+                "detached": True,
+            }
+        )
+
+        assert result["ok"] is True
+        assert result["detached"] is True
+        assert "process_id" in result
+
+    @pytest.mark.asyncio
+    async def test_unified_process_lifecycle(self) -> None:
+        sandbox = LocalProcessSandbox()
+        config = BashToolConfig(sandbox=sandbox, cwd="")
+        tool = BashTool(config)
+
+        start = await tool.execute(
+            {"action": "run", "command": "sleep 10", "detached": True}
+        )
+        process_id = start["process_id"]
+
+        status = await tool.execute({"action": "status", "process_id": process_id})
+        assert status["ok"] is True
+        assert status["state"] in ["running", "exited"]
+
+        listed = await tool.execute({"action": "list", "state": "all"})
+        assert listed["ok"] is True
+        assert any(p["process_id"] == process_id for p in listed["processes"])
+
+        stopped = await tool.execute({"action": "stop", "process_id": process_id})
+        assert stopped["ok"] is True
+
+    @pytest.mark.asyncio
+    async def test_unified_read_write_actions(self) -> None:
+        sandbox = LocalSubprocessSandbox()
+        config = BashToolConfig(sandbox=sandbox, cwd="")
+        tool = BashTool(config)
+
+        write_result = await tool.execute(
+            {"action": "write", "path": "demo.txt", "content": "hello"}
+        )
+        assert write_result["ok"] is True
+
+        read_result = await tool.execute({"action": "read", "path": "demo.txt"})
+        assert read_result["ok"] is True
+        assert read_result["content"] == "hello"
+
+    def test_tool_description_includes_extra_instructions(self) -> None:
         sandbox = LocalSubprocessSandbox()
         config = BashToolConfig(
             sandbox=sandbox,
-            cwd="/workspace",
-            files=[],
-            tool_prompt="Available tools: ls, cat",
+            cwd="",
             extra_instructions="Extra: be careful",
         )
         tool = BashTool(config)
 
         desc = tool.description
 
-        assert "Available tools: ls, cat" in desc
         assert "Extra: be careful" in desc
 
     def test_to_function_def_format(self) -> None:
         sandbox = LocalSubprocessSandbox()
-        config = BashToolConfig(sandbox=sandbox, cwd="/workspace", files=[])
+        config = BashToolConfig(sandbox=sandbox, cwd="")
         tool = BashTool(config)
 
         func_def = tool.to_function_def()

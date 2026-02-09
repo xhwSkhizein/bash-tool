@@ -1,11 +1,9 @@
 """Sandbox implementations for BashTool."""
 
-from bash_tool.sandbox.local_process import LocalProcessSandbox
-from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from bash_tool.sandbox.process_registry import ProcessRegistry
+from bash_tool.sandbox.local import LocalSubprocessSandbox
+from bash_tool.sandbox.process import LocalProcessSandbox
 
 __all__ = [
     "LocalSubprocessSandbox",
     "LocalProcessSandbox",
-    "ProcessRegistry",
 ]

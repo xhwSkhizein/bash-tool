@@ -2,11 +2,8 @@
 
 import pytest
 
-from bash_tool.toolkit import create_bash_toolkit, create_bash_toolkit_sync
-from bash_tool.types import (
-    CreateBashToolkitOptions,
-    UploadDirectorySpec,
-)
+from bash_tool.factory import create_bash_toolkit, create_bash_toolkit_sync
+from bash_tool.types import CreateBashToolkitOptions
 
 
 class TestCreateBashToolkit:
@@ -17,8 +14,7 @@ class TestCreateBashToolkit:
         toolkit = await create_bash_toolkit()
 
         assert "bash" in toolkit.tools
-        assert "read_file" in toolkit.tools
-        assert "write_file" in toolkit.tools
+        assert len(toolkit.tools) == 1
         assert toolkit.sandbox is not None
 
     @pytest.mark.asyncio
@@ -63,27 +59,9 @@ class TestCreateBashToolkit:
             )
         )
 
-        assert len(toolkit.tools["bash"].config.files) == 5
-
-    @pytest.mark.asyncio
-    async def test_tool_prompt_generation(self) -> None:
-        toolkit = await create_bash_toolkit()
-
-        # Should have discovered tools
-        bash_tool = toolkit.tools["bash"]
-        assert "echo" in bash_tool.description or "Available tools" in bash_tool.description
-
-    @pytest.mark.asyncio
-    async def test_custom_tool_prompt(self) -> None:
-        from bash_tool.types import PromptOptions
-
-        toolkit = await create_bash_toolkit(
-            CreateBashToolkitOptions(
-                prompt_options=PromptOptions(tool_prompt="Custom prompt here"),
-            )
-        )
-
-        assert "Custom prompt here" in toolkit.tools["bash"].description
+        for i in range(5):
+            content = await toolkit.sandbox.read_file(f"file{i}.txt")
+            assert content == f"content {i}"
 
     @pytest.mark.asyncio
     async def test_extra_instructions(self) -> None:
@@ -99,51 +77,4 @@ class TestCreateBashToolkit:
         toolkit = create_bash_toolkit_sync()
 
         assert "bash" in toolkit.tools
-        assert "read_file" in toolkit.tools
-        assert "write_file" in toolkit.tools
-
-
-class TestToolkitWithUploadDirectory:
-    """Tests for upload_directory functionality."""
-
-    @pytest.mark.asyncio
-    async def test_upload_directory(self, tmp_path) -> None:
-        # Create test files
-        (tmp_path / "file1.txt").write_text("content1")
-        (tmp_path / "subdir").mkdir()
-        (tmp_path / "subdir" / "file2.txt").write_text("content2")
-
-        toolkit = await create_bash_toolkit(
-            CreateBashToolkitOptions(
-                upload_directory=UploadDirectorySpec(
-                    source=str(tmp_path),
-                    include="**/*",
-                )
-            )
-        )
-
-        # Verify files were uploaded (relative paths for local sandbox)
-        content1 = await toolkit.sandbox.read_file("file1.txt")
-        assert content1 == "content1"
-
-        content2 = await toolkit.sandbox.read_file("subdir/file2.txt")
-        assert content2 == "content2"
-
-    @pytest.mark.asyncio
-    async def test_inline_overrides_upload(self, tmp_path) -> None:
-        # Create file on disk
-        (tmp_path / "override.txt").write_text("from disk")
-
-        toolkit = await create_bash_toolkit(
-            CreateBashToolkitOptions(
-                files={"override.txt": "from inline"},
-                upload_directory=UploadDirectorySpec(
-                    source=str(tmp_path),
-                    include="**/*",
-                )
-            )
-        )
-
-        # Inline should win (relative path for local sandbox)
-        content = await toolkit.sandbox.read_file("override.txt")
-        assert content == "from inline"
+        assert len(toolkit.tools) == 1

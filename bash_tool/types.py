@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, Protocol
 
@@ -89,7 +88,6 @@ class ProcessLogInfo:
 
     stdout_path: str
     stderr_path: str
-    combined_path: str
 
 
 class ProcessSandbox(Sandbox, Protocol):
@@ -200,30 +198,13 @@ class AfterBashCallOutput:
 
 
 @dataclass
-class PromptOptions:
-    """Options for customizing tool prompt generation."""
-
-    tool_prompt: str | None = None
-
-
-@dataclass
-class UploadDirectorySpec:
-    """Specification for uploading a directory."""
-
-    source: str
-    include: str = "**/*"
-
-
-@dataclass
 class CreateBashToolkitOptions:
     """Options for creating a BashToolkit."""
 
     destination: str | None = None
-    files: dict[str, str] | None = None
-    upload_directory: UploadDirectorySpec | None = None
+    files: dict[str, str | bytes] | None = None
     sandbox: Sandbox | None = None
     extra_instructions: str | None = None
-    prompt_options: PromptOptions | None = None
     on_before_bash_call: Callable[[BeforeBashCallInput], BeforeBashCallOutput | None] | None = None
     on_after_bash_call: Callable[[AfterBashCallInput], AfterBashCallOutput | None] | None = None
     max_output_length: int = 30000

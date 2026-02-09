@@ -1,6 +1,6 @@
 ---
 name: bash-tool
-description: Python bash execution toolkit for AI agents. Use this skill when you need to execute shell commands, manage files, run long-running processes, or create sandboxed execution environments in Python projects. Provides bash, read_file, write_file tools with optional hooks for security and observability.
+description: Python bash execution toolkit for AI agents. Use this skill when you need to execute shell commands, manage files, run long-running processes, or create sandboxed execution environments in Python projects. Provides a single unified bash tool entry.
 ---
 
 # BashTool Skill
@@ -24,47 +24,34 @@ toolkit = await create_bash_toolkit(
 )
 ```
 
-## Core Tools
+## Core Tool
 
 | Tool | Usage | Returns |
 |------|-------|---------|
-| `bash` | `await toolkit.tools["bash"].execute("ls -la")` | `CommandResult(stdout, stderr, exit_code)` |
-| `read_file` | `await toolkit.tools["read_file"].execute("path/to/file")` | `str` (file content) |
-| `write_file` | `await toolkit.tools["write_file"].execute("path", "content")` | `{"status": "success", "path": ...}` |
+| `bash` | `await toolkit.tools["bash"].execute({...})` | `dict` with `ok`, `action`, and action-specific fields |
 
 ## Common Patterns
 
 ### Execute Commands
 
 ```python
-result = await toolkit.tools["bash"].execute("python script.py")
-print(result.stdout)  # Command output
-print(result.exit_code)  # 0 for success
+result = await toolkit.tools["bash"].execute(
+    {"action": "run", "command": "python script.py"}
+)
+print(result["stdout"])  # Command output
+print(result["exit_code"])  # 0 for success
 ```
 
 ### File Operations
 
 ```python
-# Write files
-await toolkit.tools["write_file"].execute("config.json", '{"key": "value"}')
-
-# Read files
-content = await toolkit.tools["read_file"].execute("config.json")
-```
-
-### Upload Directory
-
-```python
-from bash_tool.types import CreateBashToolkitOptions, UploadDirectorySpec
-
-toolkit = await create_bash_toolkit(
-    CreateBashToolkitOptions(
-        upload_directory=UploadDirectorySpec(
-            source="./my-project",
-            include="**/*.py"  # Glob pattern
-        )
-    )
+await toolkit.tools["bash"].execute(
+    {"action": "write", "path": "config.json", "content": '{"key": "value"}'}
 )
+result = await toolkit.tools["bash"].execute(
+    {"action": "read", "path": "config.json"}
+)
+content = result["content"]
 ```
 
 ### Security Hooks
@@ -85,27 +72,30 @@ toolkit = await create_bash_toolkit(
 ### Process Management
 
 ```python
-from bash_tool.process_toolkit import create_process_toolkit
-
-toolkit = await create_process_toolkit()
+toolkit = await create_bash_toolkit()
+bash = toolkit.tools["bash"]
 
 # Start background process
-result = await toolkit.tools["process_start"].execute("python -m http.server 8080")
+result = await bash.execute(
+    {
+        "action": "run",
+        "command": "python -m http.server 8080",
+        "detached": True,
+    }
+)
 process_id = result["process_id"]
 
 # Check status
-status = await toolkit.tools["process_status"].execute(process_id)
+status = await bash.execute({"action": "status", "process_id": process_id})
 
 # Stop process
-await toolkit.tools["process_stop"].execute(process_id)
+await bash.execute({"action": "stop", "process_id": process_id})
 ```
 
 ## Key Types
 
 - `CreateBashToolkitOptions` - Configuration for toolkit creation
-- `CommandResult` - Result of bash command execution
 - `Sandbox` - Protocol for execution backend
-- `UploadDirectorySpec` - Directory upload specification
 
 ## Configuration Options
 

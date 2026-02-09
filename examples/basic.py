@@ -21,26 +21,30 @@ async def main():
     print("=== Bash Tool Example ===")
 
     # Run a command
-    result = await toolkit.tools["bash"].execute("ls -la")
-    print(f"Files in workspace:\n{result.stdout}")
+    result = await toolkit.tools["bash"].execute({"action": "run", "command": "ls -la"})
+    print(f"Files in workspace:\n{result['stdout']}")
 
     # Run Python script
-    result = await toolkit.tools["bash"].execute("python3 hello.py")
-    print(f"Python output: {result.stdout.strip()}")
+    result = await toolkit.tools["bash"].execute({"action": "run", "command": "python3 hello.py"})
+    print(f"Python output: {result['stdout'].strip()}")
 
-    # Read file
-    content = await toolkit.tools["read_file"].execute("data.txt")
-    print(f"File content:\n{content}")
+    # Read file via unified bash tool
+    read_result = await toolkit.tools["bash"].execute(
+        {"action": "read", "path": "data.txt"}
+    )
+    print(f"File content:\n{read_result['content']}")
 
-    # Write new file
-    await toolkit.tools["write_file"].execute("new.txt", "This is new content")
+    # Write new file via unified bash tool
+    await toolkit.tools["bash"].execute(
+        {"action": "write", "path": "new.txt", "content": "This is new content"}
+    )
 
     # Verify it was written
-    result = await toolkit.tools["bash"].execute("cat new.txt")
-    print(f"New file content: {result.stdout.strip()}")
+    result = await toolkit.tools["bash"].execute({"action": "run", "command": "cat new.txt"})
+    print(f"New file content: {result['stdout'].strip()}")
 
     # Cleanup
-    if hasattr(toolkit.sandbox, 'cleanup'):
+    if hasattr(toolkit.sandbox, "cleanup"):
         await toolkit.sandbox.cleanup()
 
 

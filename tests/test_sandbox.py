@@ -2,7 +2,7 @@
 
 import pytest
 
-from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
+from bash_tool.sandbox.local import LocalSubprocessSandbox
 from bash_tool.types import WriteFileSpec
 
 

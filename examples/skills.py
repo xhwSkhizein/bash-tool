@@ -148,19 +148,24 @@ async def main():
             print("   Skill files loaded:")
             for filename in csv_skill.files.keys():
                 print(f"     - {filename}")
+            bash = toolkit.tools["bash"]
 
             # Run analysis
             print("\n3. Running CSV analysis...")
-            result = await toolkit.tools["bash"].execute("python3 scripts/analyze.py data.csv")
-            print(result.stdout)
+            result = await bash.execute(
+                {"action": "run", "command": "python3 scripts/analyze.py data.csv"}
+            )
+            print(result["stdout"])
 
             # Run visualization
             print("4. Visualizing salary distribution...")
-            result = await toolkit.tools["bash"].execute("python3 scripts/visualize.py data.csv salary")
-            print(result.stdout)
+            result = await bash.execute(
+                {"action": "run", "command": "python3 scripts/visualize.py data.csv salary"}
+            )
+            print(result["stdout"])
 
             # Cleanup
-            if hasattr(toolkit.sandbox, 'cleanup'):
+            if hasattr(toolkit.sandbox, "cleanup"):
                 await toolkit.sandbox.cleanup()
 
     print("\nDone!")

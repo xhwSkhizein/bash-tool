@@ -29,7 +29,6 @@ class ProcessRecord:
     exit_code: int | None = None
     stdout_path: str = ""
     stderr_path: str = ""
-    combined_path: str = ""
 
 
 class ProcessRegistry:
@@ -46,7 +45,7 @@ class ProcessRegistry:
         self._registry_file = logs_dir / "registry.json"
         self._processes: dict[str, ProcessRecord] = {}
         self._process_refs: dict[str, subprocess.Popen] = {}  # Store Popen objects separately
-        self._file_handles: dict[str, tuple] = {}  # Store file handles: (stdout, stderr, combined)
+        self._file_handles: dict[str, tuple] = {}  # Store file handles: (stdout, stderr)
         self._load_registry()
 
     def _load_registry(self) -> None:
@@ -54,16 +53,16 @@ class ProcessRegistry:
         if self._registry_file.exists():
             try:
                 data = json.loads(self._registry_file.read_text())
+                allowed_fields = ProcessRecord.__dataclass_fields__.keys()
                 for proc_id, record in data.items():
-                    self._processes[proc_id] = ProcessRecord(**record)
+                    filtered = {k: v for k, v in record.items() if k in allowed_fields}
+                    self._processes[proc_id] = ProcessRecord(**filtered)
             except (json.JSONDecodeError, TypeError):
                 self._processes = {}
 
     def _save_registry(self) -> None:
         """Save process registry to disk."""
-        data = {
-            proc_id: asdict(record) for proc_id, record in self._processes.items()
-        }
+        data = {proc_id: asdict(record) for proc_id, record in self._processes.items()}
         self._registry_file.write_text(json.dumps(data, indent=2))
 
     def start_process(
@@ -87,12 +86,9 @@ class ProcessRegistry:
         # Create log files
         stdout_path = self.logs_dir / f"{process_id}.stdout"
         stderr_path = self.logs_dir / f"{process_id}.stderr"
-        combined_path = self.logs_dir / f"{process_id}.log"
-
         # Open log files - must keep them open while process is running
         stdout_fp = open(stdout_path, "w")
         stderr_fp = open(stderr_path, "w")
-        combined_fp = open(combined_path, "w")
 
         # Start process
         process_env = {**os.environ, **env} if env else None
@@ -115,12 +111,11 @@ class ProcessRegistry:
             state="running",
             stdout_path=str(stdout_path),
             stderr_path=str(stderr_path),
-            combined_path=str(combined_path),
         )
 
         self._processes[process_id] = record
         self._process_refs[process_id] = process  # Store Popen reference separately
-        self._file_handles[process_id] = (stdout_fp, stderr_fp, combined_fp)  # Keep file handles open
+        self._file_handles[process_id] = (stdout_fp, stderr_fp)  # Keep file handles open
         self._save_registry()
 
         return process_id
@@ -296,5 +291,4 @@ class ProcessRegistry:
         return ProcessLogInfo(
             stdout_path=record.stdout_path,
             stderr_path=record.stderr_path,
-            combined_path=record.combined_path,
         )

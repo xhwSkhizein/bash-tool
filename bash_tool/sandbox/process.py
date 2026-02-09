@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from pathlib import Path
 from typing import Literal
 
-from bash_tool.sandbox.local_subprocess import LocalSubprocessSandbox
-from bash_tool.sandbox.process_registry import ProcessRegistry
+from bash_tool.sandbox.local import LocalSubprocessSandbox
+from bash_tool.sandbox.registry import ProcessRegistry
 from bash_tool.types import (
-    CommandResult,
     ProcessInfo,
     ProcessLogInfo,
     ProcessSandbox,
     ProcessStatus,
-    WriteFileSpec,
 )
 
 
@@ -40,18 +36,6 @@ class LocalProcessSandbox(LocalSubprocessSandbox, ProcessSandbox):
         self.max_processes = max_processes
         logs_dir = self.workspace / ".bash_tool" / "logs"
         self._registry = ProcessRegistry(logs_dir)
-
-    async def execute_command(self, command: str, cwd: str | None = None) -> CommandResult:
-        """Execute a command in the sandbox."""
-        return await super().execute_command(command, cwd)
-
-    async def read_file(self, path: str) -> str:
-        """Read a file from the sandbox."""
-        return await super().read_file(path)
-
-    async def write_files(self, files: list[WriteFileSpec]) -> None:
-        """Write files to the sandbox."""
-        await super().write_files(files)
 
     async def start_process(
         self,
@@ -82,12 +66,14 @@ class LocalProcessSandbox(LocalSubprocessSandbox, ProcessSandbox):
             raise RuntimeError(
                 f"Too many running processes (limit: {self.max_processes}). "
                 f"Stop one first. Currently running: {running_list}. "
-                "Use process_list to inspect and process_stop to terminate."
+                "Use action=list to inspect and action=stop to terminate."
             )
 
         working_dir = str(self.workspace)
         if cwd:
-            working_dir = str(self.workspace / cwd)
+            target = self._resolve_path(cwd)
+            target.mkdir(parents=True, exist_ok=True)
+            working_dir = str(target)
 
         process_id = self._registry.start_process(
             command=command,

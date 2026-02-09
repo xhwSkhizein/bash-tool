@@ -1,199 +1,174 @@
-# Python BashTool
+# python-bash-tool
 
-Python implementation of bash execution toolkit for AI agents. Inspired by the TypeScript `bash-tool` project.
+> Personal toy project for experimenting with agent-friendly bash tooling.
+>
+> **Not production-ready.** This project uses local subprocess execution and does not provide hardened sandbox isolation.
 
-## Features
+Python implementation of a unified bash tool for AI/agent workflows.
+The design goal is a small, predictable API surface: one tool, one execute entry, explicit actions.
 
-- **Core Tools**: `bash`, `read_file`, `write_file` for AI agent interaction
-- **Sandbox Abstraction**: Pluggable backend with default local subprocess implementation
-- **File Management**: Upload directories and inline files with glob filtering
-- **Prompt Enhancement**: Auto-discover available tools and format-specific hints
-- **Hooks**: `on_before_bash_call` / `on_after_bash_call` for security and observability
-- **Process Management**: Long-running background processes (optional)
-- **Skills**: Loadable skill packages with instructions and scripts (optional)
+## Status
+
+- Stage: early alpha / toy project
+- Intended use: local experiments, prototyping, integration spikes
+- Not suitable for: untrusted multi-tenant production workloads
+
+## Why this project
+
+Most agent toolkits split shell/file/process operations into many tools with inconsistent arguments.
+This project intentionally collapses everything into one tool (`bash`) with a common action schema.
+
+## Core Design
+
+### 1. Single tool entry
+
+All capabilities are routed through:
+
+```python
+await toolkit.tools["bash"].execute({...})
+```
+
+Actions:
+- `run`: foreground command or background process (`detached=True`)
+- `status`: process status lookup
+- `logs`: process log inspection
+- `stop`: process termination
+- `list`: process listing
+- `read`: file read
+- `write`: file write
+
+### 2. Explicit background mode
+
+No command-string flags like `-d`.
+Background execution is explicit and typed:
+
+```python
+{"action": "run", "command": "python -m http.server 8080", "detached": True}
+```
+
+### 3. Minimal architecture
+
+Core runtime is intentionally compact:
+
+- `bash_tool/factory.py`: toolkit creation and optional seed file writes
+- `bash_tool/tool.py`: unified action router and tool contract
+- `bash_tool/sandbox/local.py`: local command/file sandbox
+- `bash_tool/sandbox/process.py`: process lifecycle support
+- `bash_tool/sandbox/registry.py`: process metadata + logs
+- `bash_tool/adapter.py`: BaseTool-style adapter for external agent frameworks
 
 ## Installation
 
 ```bash
-cd python-impl
 pip install -e ".[dev]"
 ```
 
 ## Quick Start
 
-### Basic Usage
-
 ```python
 import asyncio
 from bash_tool import create_bash_toolkit
+from bash_tool.types import CreateBashToolkitOptions
 
-async def main():
-    # Create toolkit with inline files
-    toolkit = await create_bash_toolkit({
-        "files": {
-            "hello.py": "print('Hello, World!')"
-        }
-    })
 
-    # Execute bash command
-    result = await toolkit.tools["bash"].execute("python hello.py")
-    print(result.stdout)  # Hello, World!
+async def main() -> None:
+    toolkit = await create_bash_toolkit(
+        CreateBashToolkitOptions(
+            files={"hello.py": "print('hello')"}
+        )
+    )
+    bash = toolkit.tools["bash"]
 
-    # Read file
-    content = await toolkit.tools["read_file"].execute("hello.py")
-    print(content)  # print('Hello, World!')
+    run_result = await bash.execute({"action": "run", "command": "python3 hello.py"})
+    print(run_result["stdout"])
 
-    # Write file
-    await toolkit.tools["write_file"].execute("new.txt", "New content")
+    await bash.execute({"action": "write", "path": "notes.txt", "content": "demo"})
+    read_result = await bash.execute({"action": "read", "path": "notes.txt"})
+    print(read_result["content"])
+
 
 asyncio.run(main())
 ```
 
-### Upload Directory
+## Process Example
 
 ```python
-from bash_tool import create_bash_toolkit
-from bash_tool.types import CreateBashToolkitOptions, UploadDirectorySpec
+bash = toolkit.tools["bash"]
 
-toolkit = await create_bash_toolkit(
-    CreateBashToolkitOptions(
-        upload_directory=UploadDirectorySpec(
-            source="./my-project",
-            include="**/*.py"
-        )
-    )
+start = await bash.execute(
+    {
+        "action": "run",
+        "command": "python3 -m http.server 8888",
+        "detached": True,
+    }
 )
+process_id = start["process_id"]
+
+status = await bash.execute({"action": "status", "process_id": process_id})
+logs = await bash.execute({"action": "logs", "process_id": process_id, "log_command": "tail -n 50"})
+await bash.execute({"action": "stop", "process_id": process_id})
 ```
 
-### With Hooks
+## API Highlights
+
+### Factory
+
+- `create_bash_toolkit(options: CreateBashToolkitOptions | None = None)`
+- `create_bash_toolkit_sync(options: CreateBashToolkitOptions | None = None)`
+
+### `CreateBashToolkitOptions`
+
+- `files: dict[str, str | bytes] | None`
+- `sandbox: Sandbox | None`
+- `destination: str | None`
+- `max_files: int`
+- `max_processes: int`
+- `max_output_length: int`
+- `extra_instructions: str | None`
+- `on_before_bash_call`, `on_after_bash_call`
+
+### Tool request schema (conceptual)
 
 ```python
-from bash_tool.types import (
-    BeforeBashCallInput,
-    BeforeBashCallOutput,
-    AfterBashCallInput,
-    AfterBashCallOutput,
-)
-
-# Block dangerous commands
-def before_hook(input_data: BeforeBashCallInput) -> BeforeBashCallOutput | None:
-    if "rm -rf /" in input_data.command:
-        return BeforeBashCallOutput(command="echo 'Blocked dangerous command'")
-    return None
-
-# Log commands
-def after_hook(input_data: AfterBashCallInput) -> AfterBashCallOutput | None:
-    print(f"Command '{input_data.command}' exited with code {input_data.result.exit_code}")
-    return None
-
-toolkit = await create_bash_toolkit(
-    CreateBashToolkitOptions(
-        on_before_bash_call=before_hook,
-        on_after_bash_call=after_hook,
-    )
-)
+{
+  "action": "run|status|logs|stop|list|read|write",
+  "command": "...",
+  "detached": False,
+  "process_id": "...",
+  "path": "...",
+  "content": "...",
+  ...
+}
 ```
 
-### Process Management (Long-running Tasks)
-
-```python
-from bash_tool.process_toolkit import create_process_toolkit
-
-toolkit = await create_process_toolkit()
-
-# Start a background process
-result = await toolkit.tools["process_start"].execute("python -m http.server 8080")
-process_id = result["process_id"]
-
-# Check status
-status = await toolkit.tools["process_status"].execute(process_id)
-print(status["state"])  # running
-
-# View logs
-logs = await toolkit.tools["process_logs"].execute(
-    process_id,
-    log_command="tail -n 50"
-)
-print(logs["output"])
-
-# Stop process
-await toolkit.tools["process_stop"].execute(process_id)
-```
-
-## Project Structure
-
-```
-bash_tool/
-├── __init__.py           # Main exports
-├── types.py              # Type definitions and protocols
-├── toolkit.py            # create_bash_toolkit factory
-├── loader.py             # File loading from disk/inline
-├── tools.py              # bash, read_file, write_file tools
-├── prompt.py             # Tool discovery and prompt generation
-├── process_tools.py      # Long-running process management
-├── process_toolkit.py    # Extended toolkit with process tools
-├── skills.py             # Skill package parser
-├── sandbox/
-│   ├── local_subprocess.py    # Default local sandbox
-│   ├── local_process.py       # Local sandbox with process support
-│   └── process_registry.py    # Process registry and log management
-```
-
-## Architecture
-
-### Sandbox Protocol
-
-The `Sandbox` protocol abstracts execution and file operations:
-
-```python
-class Sandbox(Protocol):
-    async def execute_command(self, command: str, cwd: str | None = None) -> CommandResult: ...
-    async def read_file(self, path: str) -> str: ...
-    async def write_files(self, files: list[WriteFileSpec]) -> None: ...
-```
-
-Implement your own sandbox (e.g., Docker, VM, remote) by implementing this protocol.
-
-### ProcessSandbox Protocol
-
-Extended protocol for long-running processes:
-
-```python
-class ProcessSandbox(Sandbox, Protocol):
-    async def start_process(self, command: str, ...) -> str: ...
-    async def get_process_status(self, process_id: str) -> ProcessStatus: ...
-    async def stop_process(self, process_id: str, signal: str) -> None: ...
-    ...
-```
-
-## Testing
+## Development
 
 ```bash
-# Run all tests
-pytest
-
-# Run with coverage
+pytest -q
 pytest --cov=bash_tool
-
-# Run specific test file
-pytest tests/test_sandbox.py
+mypy bash_tool
+ruff check bash_tool tests
+python -m compileall -q bash_tool
 ```
 
-## Configuration Options
+## Limitations and Known Gaps
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `destination` | str | "/workspace" | Workspace directory in sandbox |
-| `files` | dict | None | Inline files {path: content} |
-| `upload_directory` | UploadDirectorySpec | None | Directory to upload from disk |
-| `sandbox` | Sandbox | None | Custom sandbox implementation |
-| `max_files` | int | 1000 | Maximum files to upload |
-| `max_output_length` | int | 30000 | Truncate threshold for command output |
-| `max_processes` | int | 10 | Maximum concurrent processes |
-| `on_before_bash_call` | callable | None | Hook before command execution |
-| `on_after_bash_call` | callable | None | Hook after command execution |
-| `prompt_options.tool_prompt` | str | None | Custom tool prompt (disable auto-discovery) |
-| `extra_instructions` | str | None | Extra text appended to bash tool description |
+- Local subprocess sandbox is not a secure isolation boundary.
+- Process management uses local JSON/file-based registry, not durable distributed state.
+- No built-in policy engine for command allow/deny; hooks are user-provided.
+- Error shapes are pragmatic and may evolve.
+
+## What still needs work
+
+- Stronger security model (container/VM isolation backends)
+- Richer policy and auditing primitives
+- Better cross-platform process semantics and observability
+- More robust API versioning and compatibility guarantees
+
+## Contributing
+
+This is a personal learning project, but issues and PRs are welcome.
+Please keep changes small, tested, and consistent with `AGENTS.md`.
 
 ## License
 

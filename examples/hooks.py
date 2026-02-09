@@ -29,7 +29,7 @@ def security_hook(input_data: BeforeBashCallInput) -> BeforeBashCallOutput | Non
 
     for pattern in DANGEROUS_PATTERNS:
         if pattern in command:
-            print(f"🚫 BLOCKED dangerous command: {input_data.command}")
+            print(f"BLOCKED dangerous command: {input_data.command}")
             return BeforeBashCallOutput(
                 command=f"echo 'Security: Blocked dangerous command containing: {pattern}'"
             )
@@ -43,7 +43,7 @@ def logging_hook(input_data: AfterBashCallInput) -> None:
     cmd = input_data.command
     result = input_data.result
 
-    status = "✓" if result.exit_code == 0 else "✗"
+    status = "ok" if result.exit_code == 0 else "failed"
     print(f"{status} [{cmd[:50]}...] -> exit_code={result.exit_code}")
 
     # Log errors
@@ -74,24 +74,25 @@ async def main():
     )
 
     print("=== Hooks Example ===\n")
+    bash = toolkit.tools["bash"]
 
     # Normal command - should work
     print("1. Normal command:")
-    result = await toolkit.tools["bash"].execute("echo 'Hello World'")
-    print(f"   Output: {result.stdout}\n")
+    result = await bash.execute({"action": "run", "command": "echo 'Hello World'"})
+    print(f"   Output: {result['stdout']}\n")
 
     # Dangerous command - should be blocked
     print("2. Dangerous command (blocked):")
-    result = await toolkit.tools["bash"].execute("rm -rf / important_data")
-    print(f"   Output: {result.stdout}\n")
+    result = await bash.execute({"action": "run", "command": "rm -rf / important_data"})
+    print(f"   Output: {result['stdout']}\n")
 
     # Command with stderr
     print("3. Command with error:")
-    result = await toolkit.tools["bash"].execute("cat nonexistent_file.txt")
-    print(f"   Exit code: {result.exit_code}\n")
+    result = await bash.execute({"action": "run", "command": "cat nonexistent_file.txt"})
+    print(f"   Exit code: {result['exit_code']}\n")
 
     # Cleanup
-    if hasattr(toolkit.sandbox, 'cleanup'):
+    if hasattr(toolkit.sandbox, "cleanup"):
         await toolkit.sandbox.cleanup()
 
 
